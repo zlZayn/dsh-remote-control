@@ -1,9 +1,11 @@
 // Cut a GitHub Release for this plugin with per-platform artefact notes.
 //
-//   node scripts/release.mjs 3.7.3            # tag + release
-//   node scripts/release.mjs 3.7.3 --dry-run  # show what would happen
-//   node scripts/release.mjs 3.7.3 --skip-fetch  # trust origin/main as-is (right after a push)
+//   node scripts/release.mjs 3.7.3 --dry-run       # show what would happen (always safe)
+//   node scripts/release.mjs 3.7.3 --publish       # tag + push + create the Release
+//   node scripts/release.mjs 3.7.3 --publish --skip-fetch  # trust origin/main as-is
 //
+// Without --dry-run or --publish it refuses and prints both commands: publishing is
+// irreversible, so it has to be asked for explicitly.
 // What it guarantees, every time (so nobody has to remember):
 //   - the version in the tag matches package.json and core/Cargo.toml
 //   - both shipped cores exist and are the ones committed at HEAD
@@ -23,8 +25,27 @@ import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
-const version = args.find((a) => !a.startsWith('--'));
-if (!version) { console.error('usage: node scripts/release.mjs <version> [--dry-run]'); process.exit(2); }
+const publish = args.includes('--publish');
+// `--notes <file>` takes a value, so a positional scan must skip it or `--notes a.md`
+// would be read as the version.
+const VALUE_FLAGS = new Set(['--notes']);
+const positional = args.filter((arg, i) => !arg.startsWith('--') && !VALUE_FLAGS.has(args[i - 1]));
+const version = positional[0];
+if (!version) {
+  console.error('usage: node scripts/release.mjs <version> [--dry-run]  |  node scripts/release.mjs <version> --publish');
+  process.exit(2);
+}
+// Publishing is irreversible (annotated tag pushed to origin + a GitHub Release).
+// Requiring --publish keeps an accidental "just run it" from shipping anything, and the
+// dry run stays the default-shaped thing to reach for. Checked before any git command.
+if (!dryRun && !publish) {
+  console.error(
+    'refusing to publish: this pushes a tag and creates a GitHub Release.\n' +
+    '  preview first:  node scripts/release.mjs ' + version + ' --dry-run\n' +
+    '  then publish:   node scripts/release.mjs ' + version + ' --publish   (with maintainer authorization)',
+  );
+  process.exit(2);
+}
 const tag = version.startsWith('v') ? version : `v${version}`;
 
 // The DSH build this release was verified against. Keep it in one place: the

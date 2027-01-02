@@ -1,0 +1,24 @@
+name: check
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # No lockfile is tracked yet, so install resolves fresh each run.
+      - run: npm install --no-audit --no-fund
+      # Invariants that used to be prose in AGENTS.md: shipped kernel sanity, doc network
+      # and encoding, and documented facts still equalling code facts.
+      - run: npm run check
+      - run: npm test

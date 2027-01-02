@@ -9,13 +9,16 @@
 
 | 命令 | 实际入口 | 说明 |
 |---|---|---|
-| `npm test` | `node --test` 后跟 9 个测试文件 | 直接执行 Node 测试，不调用 `scripts/` 文件 |
+| `npm test` | `node --test` 后跟 `package.json` 里显式列出的测试文件 | 直接执行 Node 测试，不调用 `scripts/` 文件 |
 | `npm run test:rust` | `scripts/run-rust-tests.mjs` | 运行 `core/` 内嵌的 Rust 单元测试，不是 Node 测试 |
 | `npm run build:rust` | `scripts/build-rust.mjs` | 重建本机内核并写入 `bin/` |
-| `node scripts/check-doc-links.mjs` | `scripts/check-doc-links.mjs` | 只读校验文档网络 |
-| `node scripts/release.mjs <version> [--dry-run]` | `scripts/release.mjs` | 校验并发布 GitHub Release |
+| `npm run check` | 依次运行下面 3 个只读校验脚本 | 不变式总入口：内核产物、文档网络、文档与代码一致性 |
+| `node scripts/check-kernel.mjs` | `scripts/check-kernel.mjs` | 只读校验两个预编译内核 |
+| `node scripts/check-doc-links.mjs` | `scripts/check-doc-links.mjs` | 只读校验文档网络、编码与链接 |
+| `node scripts/check-claims.mjs` | `scripts/check-claims.mjs` | 只读校验文档事实是否仍等于代码事实 |
+| `node scripts/release.mjs <version> --dry-run \| --publish` | `scripts/release.mjs` | 校验并发布 GitHub Release |
 
-- `npm scripts` 只对应 3 个 Node 入口：`test` 直接 `node --test` 显式列出 9 个文件，`test:rust` 调 `run-rust-tests.mjs`，`build:rust` 调 `build-rust.mjs`。
+- `npm scripts` 只对应 4 个 Node 入口：`test` 直接 `node --test` 按 `package.json` 的显式清单运行，`test:rust` 调 `run-rust-tests.mjs`，`build:rust` 调 `build-rust.mjs`，`check` 依次调三个只读校验脚本。
 - `build.sh` 与 `test-rust.sh` 是 Unix 手工入口，未被任何 npm script 调用。
 - `build-rust.mjs` 在 Unix 直接调用 Cargo 并复制产物，不转调 `build.sh`。
 - 正常使用插件不需要重建内核；仓库已带 Windows 与 Linux 预编译内核。
@@ -54,8 +57,10 @@ node scripts/check-doc-links.mjs
 | `test-rust.sh` | 手工 `bash scripts/test-rust.sh [--debug]`；Unix | 前置 bash、Cargo；默认 `cargo test --release`，`--debug` 时用 debug。 | 只写 `core/target`；不修改 `bin/`。 | 脚本自身不联网；Cargo 首次构建可能拉依赖。 | 低 |
 | `install-rust.ps1` | 手工 `pwsh -NoProfile -File scripts/install-rust.ps1 [-RustupHome <dir>] [-CargoHome <dir>]`；仅 Windows | 下载 `rustup-init.exe` 并安装 minimal `x86_64-pc-windows-gnu` 工具链，`--no-modify-path`。前置 PowerShell 7 与网络；不安装 MinGW-w64。 | 写入 `RustupHome`（默认 `%USERPROFILE%\.rustup`）与可选 `CargoHome`；安装器临时目录在结束时删除；不改 PATH。 | 是，下载安装器与工具链。 | 中 |
 | `run-rust-tests.mjs` | `npm run test:rust`（可加 `-- --debug`）；Windows 与 Unix | 跨平台转调 Rust 测试：Windows 用 `DSH_PWSH`（默认 `pwsh`）调 `test-rust.ps1`；Unix 用 `DSH_CARGO`（默认 `cargo`）在 `core/` 执行 `cargo test --release`（`--debug` 时无 `--release`）。前置 Node 与对应工具链。 | 只写 `core/target`、`tmp` 与临时 shim；不修改 `bin/`。 | 脚本自身不联网；Cargo 首次构建可能拉依赖。 | 低 |
-| `check-doc-links.mjs` | 在仓库根运行 `node scripts/check-doc-links.mjs`；Node | 递归扫描仓库文档网络（跳过 `.git`、`node_modules`、`tmp`、`bin`、`.runtime`、`core/target`、`examples/logs`、`.test-tmp*` 等忽略目录）的 Markdown，校验行内链接、引用式链接定义、相对目标与锚点，以及反引号/波浪线代码围栏配对；跳过所有外部 URI scheme 链接（如 `http(s):`、`mailto:`、`tel:`、`data:` 等）及 `//`、`?` 开头的目标。前置 Node。 | 只读；输出检查计数与问题；出现 `MISSING FILE`、`BROKEN ANCHOR`、`OUTSIDE REPO` 或 `UNBALANCED FENCE` 时非零退出；不检查换行符或 BOM。 | 否 | 低 |
-| `release.mjs` | 在仓库根运行 `node scripts/release.mjs <version> [--dry-run] [--skip-fetch] [--notes <file>]`；Node | 校验版本、分支、远端同步、两个预编译内核及其魔数，生成源码包与 Release 正文；前置干净工作区、已推送的 `main`、已认证的 `gh`。 | dry-run 只 fetch、校验、预览并清理临时目录；真实运行创建 annotated tag、push tag 到 `origin`、用 `gh release create` 上传 zip 与 tar.gz。 | 是，访问 git 远端与 `gh`。 | 高 |
+| `check-doc-links.mjs` | 在仓库根运行 `node scripts/check-doc-links.mjs`；Node | 递归扫描仓库文档网络（跳过 `.git`、`node_modules`、`tmp`、`bin`、`.runtime`、`core/target`、`examples/logs`、`.test-tmp*` 等忽略目录）的 Markdown，校验行内链接、引用式链接定义、相对目标与锚点，以及反引号/波浪线代码围栏配对；跳过所有外部 URI scheme 链接（如 `http(s):`、`mailto:`、`tel:`、`data:` 等）及 `//`、`?` 开头的目标。前置 Node。 | 只读；输出检查计数与问题；出现 `MISSING FILE`、`BROKEN ANCHOR`、`OUTSIDE REPO`、`UNBALANCED FENCE`、`BOM`、`CRLF`、`TRAILING SPACE` 或 `SECRET` 时非零退出。 | 否 | 低 |
+| `check-kernel.mjs` | 在仓库根运行 `node scripts/check-kernel.mjs [--json]`；Node | 只读校验两个预编译内核：MZ/ELF 魔数与目标架构、PE 导入表不含 Windows CRT 运行库（`VCRUNTIME*`/`MSVCP*`/`UCRT`/`api-ms-win-crt-*`）、不嵌入构建机主目录与仓库路径、`package.json`/`core/Cargo.toml`/`relay.js` 版本三者一致、从 ELF 的 `GLIBC_*` 符号版本推导 glibc 下限并与文档声明比对。前置 Node 与两个已提交的内核。 | 只读；输出结论与问题清单；任一失败非零退出。 | 否 | 低 |
+| `check-claims.mjs` | 在仓库根运行 `node scripts/check-claims.mjs [--json]`；Node | 只读校验“文档写的 == 代码里的”：`docs/CONFIG.md` 字段表集合等于 `ALL_FIELDS`、`RESTART_FIELDS`/`EDITABLE_FIELDS` 属于字段集、`package.json` 测试清单与 `test/*.test.mjs` 一致、AGENTS.md 引用的 npm script 与脚本文件存在、`mod auth;` 保持最后且内核只有一个 stdout `println!`、notes 状态行与决策记录小节、示例模板头部、根 README 不含维护者命令。前置 Node。 | 只读；输出问题清单；任一失败非零退出。 | 否 | 低 |
+| `release.mjs` | 在仓库根运行 `node scripts/release.mjs <version> (--dry-run \| --publish) [--skip-fetch] [--notes <file>]`；Node | 校验版本、分支、远端同步、两个预编译内核及其魔数，生成源码包与 Release 正文；前置干净工作区、已推送的 `main`、已认证的 `gh`。既不带 `--dry-run` 也不带 `--publish` 时在任何 git 命令之前退出码 2 拒绝执行。 | dry-run 只 fetch、校验、预览并清理临时目录；`--publish` 创建 annotated tag、push tag 到 `origin`、用 `gh release create` 上传 zip 与 tar.gz。 | 是，访问 git 远端与 `gh`。 | 高 |
 
 ## 关键细节
 
@@ -71,7 +76,7 @@ node scripts/check-doc-links.mjs
 - `dlltool-shim.mjs` 的临时 `.def` 清理目前不可靠：所有正常退出路径都在 `try` 内调用 `process.exit()`，Node 会跳过 `finally`；需要清理时不要依赖该脚本。
 - `build.sh` 与 `test-rust.sh` 不读取 `rust-env.ps1` 的环境设置，也不被 npm 包装器调用；它们是 Unix 手工备用入口。
 - `install-rust.ps1` 只装 Rust，不装 MinGW-w64；安装完仍需把 `gcc.exe` 与 `dlltool.exe` 加入 PATH 再构建。
-- `check-doc-links.mjs` 递归检查仓库文档网络（被忽略目录除外）的 Markdown 行内链接、引用式定义、锚点与代码围栏配对；外部 URI scheme、`//` 与 `?` 开头的目标跳过；只读，不检查换行符或 BOM，也不参与构建或发布。
+- `check-doc-links.mjs` 递归检查仓库文档网络（被忽略目录除外）的 Markdown 行内链接、引用式定义、锚点与代码围栏配对，并检查 BOM、CRLF、行尾空白与凭据模式；外部 URI scheme、`//` 与 `?` 开头的目标跳过；只读，不参与构建或发布。
 
 ## 环境变量
 
@@ -93,13 +98,14 @@ node scripts/check-doc-links.mjs
 2. 按下方规范准备可选的发布说明文件；其内容会置于 Release 正文的「本版更新」段。
 3. 先执行 dry-run：`node scripts/release.mjs <version> --notes <notes-file> --dry-run`。
 4. 核对 dry-run 输出：tag 为 `v<version>` 且指向当前 HEAD，两个源码包名、平台 sha256/size、兼容性与要求段落正确。
-5. 由维护者明确授权真实发布后，去掉 `--dry-run` 再运行同一命令。
-6. 真实运行会依次创建 annotated tag、推送 tag 到 `origin`、创建 GitHub Release 并上传 zip 与 tar.gz；中途失败时按 [AGENTS.md](AGENTS.md) 处理，不手删已外发对象。
+5. 由维护者明确授权真实发布后，把 `--dry-run` 换成 `--publish` 再运行同一命令；脚本不带这两个参数时会拒绝执行。
+6. `--publish` 会依次创建 annotated tag、推送 tag 到 `origin`、创建 GitHub Release 并上传 zip 与 tar.gz；中途失败时按 [AGENTS.md](AGENTS.md) 处理，不手删已外发对象。
 
 - `<version>` 必须与 `package.json` 和 `core/Cargo.toml` 的原始版本字符串完全一致（不带 `v` 前缀）；脚本自行给 tag 加 `v`。
 - `--notes <file>` 的发布说明沿用既有规范：正文写 2–3 句升级提示，并附 `https://github.com/ki11a-Conton/dsh-remote-control/blob/<tag>/docs/UPGRADING.md` 绝对链接（`<tag>` 为占位，发布时替换为实际 tag）；先用 `node scripts/release.mjs <version> --notes <file> --dry-run` 预览。
 - 发布说明沿用现有 `scripts/release.mjs`，不要为发版说明修改发布脚本。
 - `--skip-fetch` 只用于刚 push 且网络不可达时；它跳过 `git fetch origin main`，但仍比较现有 `origin/main` 与 `HEAD`，并执行全部其它校验。
 - `--dry-run` 仍会 fetch 并执行全部校验；它不会执行 `git archive`、创建 tag、push 或调用 `gh release create`，且会删除临时目录。
+- 不带 `--dry-run` 也不带 `--publish` 时脚本打印两条命令并以退出码 2 结束，不触碰 git 或网络；这是防止“直接跑一下就发版”的护栏。
 - 真实运行生成的 zip 与 tar.gz 都从待发布 commit 归档；正文列出各平台内核的大小、sha256 与运行要求，以及自上一 `v*` tag 以来的提交；无历史 tag 时列全部历史。
 - 失败处理：tag 推送失败时脚本自行删除本地 tag 并退出；tag 已推送但 `gh release create` 失败时，不要手动删除已推送的 tag 或已创建的 Release，交由维护者处理。

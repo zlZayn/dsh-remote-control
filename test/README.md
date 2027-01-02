@@ -13,11 +13,11 @@ npm run test:rust
 ```
 
 - Node.js ≥ 22；`qrcode` 是运行时依赖，`ws` 是仅测试使用的 devDependency。
-- `npm test` 在 `package.json` 中直接调用 `node --test` 并显式列出 9 个测试文件，不依赖通配符。
+- `npm test` 在 `package.json` 中直接调用 `node --test` 并显式列出全部测试文件，不依赖通配符。
 - Node 测试运行器按文件隔离进程；每个文件内部再由各自的 harness 隔离临时目录、环境变量、端口与子进程。
 - `npm run test:rust` 不是 Node 测试：它运行 `core/` 内嵌的 Rust 单元测试，经 [../scripts/README.md](../scripts/README.md) 的跨平台入口执行 `cargo test --release`。
 - 未设置 `DSH_RC_REAL_CORE` 时，可选真实内核配置 API 用例显示 skip；其余 Node 用例照常运行。
-- 各文件覆盖主题见下表；总通过数与验证快照只放在根 [AGENTS.md](../AGENTS.md)。
+- 各文件覆盖主题见下表；总通过数以 `npm test` 的实际输出为准，不写进文档。
 
 ### 测试环境变量
 
@@ -45,6 +45,7 @@ npm run test:rust
 | `browser-compat.test.mjs` | VM 新建旧 WebView 上下文，删除现代标准 API 并模拟 `dsh-resource:` 的 `URL.hostname` 为空，再加载 `client.js`；另建原生上下文对照 | 缺失 API 补齐与 `dsh-resource:` hostname 修复；原生实现不被替换、不包装 Worker；重复安装幂等与 Worker prelude 自包含；逐项标准语义：`Map`/`WeakMap.getOrInsert*`、`Math.sumPrecise`、`RegExp.escape`、`Promise.try`/`withResolvers`、`AbortSignal.any`/`Array.prototype.toReversed`、`Uint8Array` base64/hex 编解码 | 全部默认运行；原生保留用例在宿主 Node 尚不提供任何新 API 时提前返回，不标记 skip |
 | `dirs.test.mjs` | 直接 import `../lib/dirs.js`；临时目录建在 `os.tmpdir()` | 子目录按 `localeCompare` 排序、隐藏项标记但保留、文件与更深层不列出、绝对路径与 home/crumb；大小写混合目录名在大小写敏感文件系统上同样成立；目录符号链接被跟随；缺失/非目录错误码；`resolveTarget` 的 `~`、空串与相对路径；`ancestryCrumbs` 从根到目标的绝对路径；`MAX_ENTRIES` 截断；win32 才提供盘符根 | 符号链接用例在文件系统不支持时 skip；盘符断言按 `process.platform` 分支；其余默认运行 |
 | `mobile-newline.test.mjs` | 新 VM 加载 `client.js`，最小消息编辑器与 InputEvent 替身 | 远程移动端 Enter 转发一个标准换行事件、段落输入转换、原生换行放行、输入法保护、修饰键与只读/其它输入框隔离、幂等安装与清理、缺失浏览器能力时不丢弃原始输入 | 全部默认运行；真实 Lexical、光标与手机输入法需浏览器/设备验收 |
+| `claims.test.mjs` | 直接 import `../scripts/check-claims.mjs` 与 `../scripts/check-kernel.mjs`；在 `os.tmpdir()` 建最小夹具仓库，每个用例只违反一条不变式；PE/ELF 由 `fixtures/synthetic-kernel.mjs` 现造 | 每条机械校验至少一条负例：字段表与常量漂移、默认值漂移、测试清单不一致、`mod auth;` 不再最后、第二个 stdout 写入（含注释不计）、notes 状态行与决策小节、示例模板头部与 `examples/logs` 目录、根 README 纯度、延迟导入表里的 CRT、内核缺失、glibc 声明与二进制不符、`relay.js` 版本漂移 | 无一例外全部默认运行；夹具在 `finally` 中删除 |
 
 ## 隔离与清理
 

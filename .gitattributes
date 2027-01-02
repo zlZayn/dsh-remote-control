@@ -1,0 +1,7 @@
+# The repository is UTF-8 with LF everywhere, on every platform; a Windows checkout with
+# core.autocrlf=true would otherwise turn every document into CRLF and fail the checks.
+* text=auto eol=lf
+
+# Prebuilt kernels are shipped bytes: never touch their line endings.
+bin/dsh-remote-core.exe -text
+bin/dsh-remote-core-linux-x64 -text

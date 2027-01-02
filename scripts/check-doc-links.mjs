@@ -135,6 +135,32 @@ function analyze(text) {
 const isExternal = (t) => !t || t.startsWith('//') || t.startsWith('?') || /^[a-z][a-z0-9+.-]*:/i.test(t);
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 
+// Encoding and content hygiene that used to be prose in docs/AGENTS.md: UTF-8 without
+// BOM, LF only, no trailing whitespace, and no credential ever written into markdown.
+const SECRET_PATTERNS = /-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}/;
+
+function hygieneProblems(abs, rel) {
+  const problems = [];
+  const buf = fs.readFileSync(abs);
+  if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) problems.push(['BOM', rel]);
+  const text = buf.toString('utf8');
+  if (text.includes('\r\n')) problems.push(['CRLF', rel]);
+  const lines = text.split('\n');
+  const seen = new Map();
+  const report = (kind, line) => {
+    const n = seen.get(kind) ?? 0;
+    if (n >= 5) return;
+    seen.set(kind, n + 1);
+    problems.push([kind, `${rel}:${line}`]);
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].replace(/\r$/, '');
+    if (/[ \t]+$/.test(line)) report('TRAILING SPACE', i + 1);
+    if (SECRET_PATTERNS.test(line)) report('SECRET', i + 1);
+  }
+  return problems;
+}
+
 function resolveProblem(doc, target, anchorMap) {
   const hash = target.indexOf('#');
   const relPath = decode(hash === -1 ? target : target.slice(0, hash));
@@ -160,6 +186,10 @@ const anchorMap = new Map(docs.map((d) => [keyOf(d.abs), d.anchors]));
 let checked = 0, problems = 0;
 for (const doc of docs) {
   if (doc.unbalancedLine) { console.log(`${'UNBALANCED FENCE'.padEnd(14)} ${doc.rel}: opened at line ${doc.unbalancedLine}`); problems++; }
+  for (const [kind, where] of hygieneProblems(doc.abs, doc.rel)) {
+    console.log(`${kind.padEnd(14)} ${where}`);
+    problems++;
+  }
   for (const target of doc.links) {
     if (isExternal(target)) continue;
     checked++;
