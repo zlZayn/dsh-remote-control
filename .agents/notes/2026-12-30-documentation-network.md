@@ -12,7 +12,7 @@
 ## 决策
 
 - 采用 maintenance-flow 的 tier-layering：每层职责互斥，同一事实只有一个 home，跨层用相对链接指针。
-- 根 `README.md` 只留门面与用户指针；根 `AGENTS.md` 承载仪表盘、全局规则与文档地图。
+- 根 `README.md` 只留门面与用户指针；根 `AGENTS.md` 只承载判断规则、需要人工确认的事、外发护栏与环境坑。
 - `docs/ARCHITECTURE.md` 只写设计不变量；`docs/CONFIG.md` 是配置字段、状态文件与本机管理接口的唯一 home。
 - `docs/NODE-HOST.md` 记录根级 Node 模块（`relay.js`、`client.js`、`lib/`、`locale/`、`package.json`、`cordis.patch.yml`）。
 - `docs/README.md` 保留部署总览的路径与标题编号，兼容外部引用与既有 `#锚点`。
@@ -28,5 +28,5 @@
 ## 影响
 
 - 根 `README.md` 保留 `#配置说明`、`#本机管理接口` 等常用旧锚点的指针节；其余标题按门面重排，不承诺兼容全部旧锚点。外部引用部署总览的路径与编号锚点不变。
-- 后续新增、改名或移动的文档需登记到根 `AGENTS.md` 的文档地图（面向用户的文档另登记到 `docs/README.md` §7），并跑 `node scripts/check-doc-links.mjs`。
+- 后续新增、改名或移动的文档需登记到 [docs 事实源分工](../../docs/AGENTS.md)（面向用户的文档另登记到 [部署总览](../../docs/README.md) §7），并跑 `node scripts/check-doc-links.mjs`。
 - 未做的技术债（CI、本地钩子等）留待维护者确认，不随本次建网一并引入。

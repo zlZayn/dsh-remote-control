@@ -53,7 +53,7 @@
 
 ## 给未来 Agent 的升级清单
 
-1. 先读本文件与 [AGENTS · 文档规则](../AGENTS.md#文档规则)；确认用户操作系统与 DSH 形态，不要假设路径或端口。
+1. 先读本文件与 [docs 事实源分工](AGENTS.md)；确认用户操作系统与 DSH 形态，不要假设路径或端口。
 2. 通过 `remote-control/url.txt` 或状态接口 `/status` 的 `configPath` 确认生效配置；通过状态接口确认 `configState`（`state` / `parseError` / `pendingFields` / `writable` / `safeMode`）；只读字段视图看 `GET /__remote_control__/config` 的 `readOnly`（字段与接口说明见 [CONFIG → 本机管理接口](CONFIG.md#本机管理接口)）。
 3. 升级前备份；手改配置只合并字段、不整份覆盖，未知字段保留，旧别名读取兼容、写回迁移为规范字段，不把 `DSH_REMOTE_UPSTREAM` 的自动探测值写回文件。
 4. 面板保存与手改应用按风险执行：先看影响类确认（LAN/端口/启停/公网码/有效期/关闭访问码）；手改后让用户在面板点「应用更改」。

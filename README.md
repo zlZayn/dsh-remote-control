@@ -74,7 +74,7 @@
 ## 参与开发
 
 构建、测试与贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-维护者文档地图见 [AGENTS.md](AGENTS.md)。
+维护者规则见 [AGENTS.md](AGENTS.md)。
 
 ## 许可证
 

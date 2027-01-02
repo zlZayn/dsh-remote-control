@@ -174,7 +174,7 @@ curl -s "http://127.0.0.1:$port/__remote_control__/status" | python3 -m json.too
 - **`allowPublicAccessCode`**：面板/API 只读；手改文件后点「应用更改」即时生效，不重启。
 - **`enabled`、`upstream` 与隧道参数**（`tunnelScript`/`tunnelPwsh`/`tunnels`）：面板/API 只读；手改后点「应用更改」触发内核重启。各字段的生效方式以 [CONFIG · 配置说明](CONFIG.md#配置说明) 为准。
 - 应用失败时：`rolledBack=true` 显示「未能应用更改：…。已恢复原配置，未生效。」；`rolledBack=false` 显示「应用失败，自动恢复也未完成：…。远程服务当前不可用；配置文件可能仍是未生效的新版本（被拒绝的副本已保留）。」并按面板提示点「重试恢复」或「运行诊断」，状态中显示可复制的 `configPath`/`rejectedPath`。
-- 影响类改动应用前先确认：改 `lanAccess`/`port`/`enabled`、`allowPublicAccessCode`→true、调小 `deviceMaxAgeDays`、`accessCodeEnabled`→false；`deviceMaxAgeDays` 调小后超龄设备只在下一次内核启动时清理（本次保存若触发内核重启则立即移除），需重新配对。
+- 影响类改动应用前先确认：改 `bind`/`lanAccess`/`port`/`enabled`、`allowPublicAccessCode`→true、调小 `deviceMaxAgeDays`、`accessCodeEnabled`→false；`deviceMaxAgeDays` 调小后超龄设备只在下一次内核启动时清理（本次保存若触发内核重启则立即移除），需重新配对。
 - **手改文件**：先备份；改完在面板点「应用更改」（不自动重启），确认影响类提示；合并 JSON 而不是整份覆盖，未知字段保留；读取兼容旧别名，写回时迁移为规范字段；不要把 `upstream` 的自动探测值写回文件。
 - **备份与恢复**：面板保存自动生成 `backups/config-<YYYYMMDD-HHMMSS>.json`（保留最近 5 份）。应用失败时被拒内容另存 `backups/config.rejected-<YYYYMMDD-HHMMSS>.json`；仅存在可信回滚缓存（`in-sync` 且修订与字节哈希吻合）时自动恢复上次成功配置，无缓存或缓存校验不过时不改盘并保留拒绝副本。手动恢复先完全退出 DSH，再替换配置文件并重启；备份含访问码，勿外传。
 - **BOM/无效/只读**：带 BOM 可直接读取（保存写无 BOM + 备份）。

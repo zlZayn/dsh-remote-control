@@ -3,7 +3,7 @@
 本页是根级入口文件、`lib/` 与 `locale/` 的模块手册。
 内容范围：文件职责、关键导出、依赖关系、改动影响与必测项。
 设计决策与不变量见 [ARCHITECTURE.md](ARCHITECTURE.md)；字段、默认值与完整路由契约见 [CONFIG.md](CONFIG.md)。
-维护规则与文档地图见 [../AGENTS.md](../AGENTS.md)；测试约束见 [../test/README.md](../test/README.md)。
+维护规则见 [../AGENTS.md](../AGENTS.md)；测试约束见 [../test/AGENTS.md](../test/AGENTS.md)。
 
 ## 1. 文件索引
 
@@ -184,7 +184,7 @@
 - `configApi.request` 与 `configApi.regenerateCode` 是未使用的定义，列为技术债；清理时同步测试与调用点。
 - `/status` 在内核不可达或重启中返回 503（`rust-core-unavailable` / `core-restarting`），不是 `running: false`；`running: false` 只来自内核自身状态。
 - Node 不解析配置 JSON，只按字节缓存与回滚；任何字段级逻辑都在 Rust 内核与 `client.js` 纯模型里。
-- 核心异常退出不会自动重启；`POST /config/apply` 是唯一恢复入口，其它路由保持 503。
+- 内核异常退出后 Node 自动重建：退避、预算、稳定窗口与等待上限的数值只在[配置与状态参考](CONFIG.md)维护；重建窗口内管理路由返回 503 `core-restarting`，`/status` 的 `coreSupervisor` 暴露监督状态，`POST /config/apply` 仍是手动恢复入口。
 - Unix 下 `dispose` 只向进程组与进程发送 SIGTERM，不等待、不升级 SIGKILL；核心通过 `DSH_REMOTE_PARENT_PID` 看护父进程，父进程消失时自行关闭隧道。
 - Windows 下退出清理使用 `taskkill /T /F`；内核运行时会锁住 `bin/` 文件，重建前先停核心（见 [../AGENTS.md](../AGENTS.md)）。
 - 管理页脚本在 `<head>` 内联、先于 `#root` 解析；DOM 访问必须留在异步回调内，`wrapper.smoke` 钉住该顺序；CSP 为 `default-src 'self'` 加内联 style/script，允许 `data:` 图片。
